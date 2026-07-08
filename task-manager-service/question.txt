@@ -1,0 +1,55 @@
+Requirement 1 – Build search + pagination feature
+Add a new endpoint GET /tasks/search that allows clients to search tasks with filters and pagination.
+
+Implement the following behavior:
+
+Accept query parameters:
+
+q – optional search keyword.
+
+status – optional status filter (todo, in-progress, done).
+
+limit – optional page size (default 20, maximum 100).
+
+offset – optional starting index (default 0, must be ≥ 0).
+
+Search logic:
+
+Start from all tasks returned by the repository; do not access the raw array directly.
+
+If q is provided, filter tasks whose title or description contains q (case‑insensitive).
+
+If status is provided, filter tasks by status equality (case‑sensitive or lower‑cased consistently).
+
+Pagination:
+
+After filtering, compute total (number of matching tasks).
+
+Apply offset and limit to slice the result list.
+
+Response format (JSON):
+
+json
+{
+  "total": 123,
+  "limit": 20,
+  "offset": 0,
+  "data": [
+    {
+      "id": 1,
+      "title": "…",
+      "description": "…",
+      "status": "todo",
+      "createdAt": "2026-07-06T10:33:00.000Z"
+    }
+  ]
+}
+Constraints and edge cases to handle:
+
+Validate limit and offset; if invalid (e.g., negative, non‑numeric, limit > 100), respond with 400 and a clear error message.
+
+If no tasks match the filters, return total: 0 and an empty data array with 200 OK (not 404).
+
+Keep the controller lean; move reusable filtering/pagination logic into the repository or a separate helper module where it makes sense.
+
+Your goal: write clean, well‑structured code, with good naming and error handling, as they emphasize in the email.
