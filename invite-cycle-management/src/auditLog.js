@@ -1,6 +1,7 @@
 /**
  * Audit log for tracking invite status changes.
  */
+const {StatusChange} = require('./models')
 class AuditLog{
     constructor(){
         /**
@@ -14,15 +15,10 @@ class AuditLog{
      * @param {{inviteId:string,newStatus:string,timestamp:Date}} entry
      * @returns {boolean}
      */
-    add(entry) {
-        if (entry && typeof entry.inviteId=== 'string' && entry.inviteId.length > 0 &&
-            typeof entry.newStatus === 'string' && entry.newStatus.length > 0 &&
-            timestamp instanceof Date) {
-                this._changes.push(entry);
-                return true;
-        }
-        else
-        return false;
+    logChange(inviteId,oldStatus,newStatus,timestamp) {
+        const change = new StatusChange(inviteId,oldStatus,newStatus,timestamp);
+        this._changes.push(change);
+        return change;
     }
 
     /**
@@ -30,29 +26,20 @@ class AuditLog{
      * @returns {Array<{inviteId:string,newStatus:string,timestamp:Date}>}
      */
     getAll(){
-        return this._changes;
+        return [...this._changes];
     }
 
-    /**
-     * Get audit entries filtered by invite ID.
-     * @param {string} inviteId
-     * @returns {Array<{inviteId:string,newStatus:string,timestamp:Date}>}
-     */
-    getAuditByInviteId(inviteId){
-        return this._changes.filter((item)=>{
-            return item.inviteId === inviteId;
-        })
-    }
-
-    /**
-     * Get audit entries filtered by status.
-     * @param {string} status
-     * @returns {Array<{inviteId:string,newStatus:string,timestamp:Date}>}
-     */
-    getAuditByStatus(status){
-        return this._changes.filter((item)=>{
-            return item.newStatus === status;
-        })
+    getStats(assesmentId,store){
+        const allInvites = store.all().filter((item)=>item.assesmentId===assesmentId);
+        return allInvites.reduce((acc,invite)=>{
+            if(acc[invite.status]){
+                acc[invite.status] = acc[invite.status]+1;
+            }
+            else{
+                acc[invite.status] = 1;
+            }
+            return acc;
+        },{})
     }
 }
 

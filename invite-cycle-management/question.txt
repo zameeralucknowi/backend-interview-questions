@@ -1,0 +1,97 @@
+HackerRank-style Coding Challenge: Invite Cycle Management
+
+Problem Statement
+You are building the core backend logic for an assessment invite lifecycle system. An invite can be created, sent, expired, and resent. Your task is to implement the business logic for invite lifecycle management in the provided files.
+
+You must complete the implementation in the following files:
+- inviteService.js
+- bulkProcessor.js
+- auditLog.js
+
+You are allowed to use the existing model classes and constants. Do not change the public class names or the expected method signatures.
+
+Domain Rules
+1. Each invite must have the following properties:
+   - inviteId: unique identifier
+   - assesmentId: the assessment associated with the invite
+   - email: receiver email address
+   - status: one of pending, sent, or expired
+   - expiresAt: timestamp after which the invite is no longer valid
+   - sentAt: timestamp when the invite was sent, or null if not sent
+
+2. Invite status values are defined as:
+   - pending
+   - sent
+   - expired
+
+3. Duplicate invites must be prevented.
+   - An invite is considered a duplicate if there is already an existing invite for the same assesmentId and email combination.
+   - In other words, the unique identity of an invite is defined by the pair: (assesmentId, email).
+   - If that combination already exists, a new invite should not be created.
+   - This rule applies to the createInvite flow and is used by the bulk processor when deciding whether an email should be treated as duplicate.
+
+Required Functionalities
+A. Create Invite
+Implement createInvite(assesmentId, email, expiresAt):
+- Create a new invite with a unique inviteId.
+- Set the initial status to pending.
+- Store the invite in memory.
+- If a duplicate invite already exists for the same assesmentId and email with status pending or sent, do not create a new one.
+- Return the created invite object.
+- If duplicate, return null.
+
+B. Send Invite
+Implement sendInvite(inviteId, now):
+- If the invite does not exist, return the message "invite not found".
+- If the invite is already sent, return the message "already sent".
+- If the invite is already expired, return the message "expired".
+- If the current time is greater than or equal to expiresAt, mark the invite as expired and log the status change.
+- Otherwise, mark the invite as sent, set sentAt = now, and log the status change.
+
+C. Resend Invite
+Implement resendInvite(inviteId, newExpiresAt, now):
+- Only expired invites can be resent.
+- If the invite does not exist, return "invite not found".
+- If the invite is not expired, return "CANNOT_RESEND".
+- Otherwise, reset the invite to pending, update expiresAt to the new value, clear sentAt, and log the status change.
+- Return "RESENT".
+
+D. Bulk Sending
+Implement bulkSend(assesmentId, emails, expiresAt, now):
+- Process each email in the given list.
+- For each email:
+  - Create an invite if it does not already exist.
+  - If the invite already exists as a duplicate, add the email to the duplicate list.
+  - Otherwise, send the invite and record whether the result is sent or expired.
+- Return a BulkSendResult containing:
+  - duplicate: list of duplicate email addresses
+  - sent: list of successfully sent email addresses
+  - expired: list of email addresses whose invites expired during send
+
+E. Bulk Resend
+Implement bulkResend(inviteIds, newExpiresAt, now):
+- For each inviteId, attempt to resend the invite.
+- Return an array of objects with the structure:
+  - { inviteId, result }
+
+F. Audit Logging
+Implement the audit logging functionality so that every status transition is recorded.
+- logChange(inviteId, oldStatus, newStatus, timestamp): record a status change.
+- getAll(): return all audit logs.
+- getStats(assesmentId, store): return the number of invites for the given assessment grouped by their current status.
+
+Implementation Notes
+- Use an in-memory store.
+- Use a unique identifier for each invite.
+- Keep the logic simple and deterministic.
+- Follow the expected method behavior carefully.
+- Do not use any external libraries.
+
+Example Scenario
+1. Create an invite for assessment "assess-1" and email "user@example.com".
+2. Send it at time 100.
+3. If the invite expires before a later send attempt, the invite should become expired.
+4. If the invite is expired, it can be resent with a new expiry time.
+
+Expected Output Style
+Your implementation should support the correct status transitions and audit logging for the above business rules.

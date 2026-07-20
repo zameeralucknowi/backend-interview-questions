@@ -7,7 +7,7 @@
 
 const {Invite} = require('./models')
 const {INVITE_STATUS,INVITE_MESSAGES} = require('./constants')
-
+const {randomUUID} = require('crypto')
 /**
  * Service responsible for invite lifecycle operations.
  */
@@ -17,8 +17,8 @@ class InviteService{
      * @param {AuditLog} audit
      */
     constructor(store,audit){
-        this.store = store;
-        this.audit = audit;
+        this._store = store;
+        this._audit = audit;
     }
 
     /**
@@ -26,56 +26,67 @@ class InviteService{
      * @param {InvitePayload} payload
      * @returns {{ok:boolean,message:string,invite:Object|null}}
      */
-    createInvite(payload){
-        const inviteId = payload.inviteId
-        const invite = this.store.get(inviteId);
-        if(!invite){
-            return {ok:false,message: INVITE_MESSAGES.NOT_FOUND,invite:null }
-        }
-        const assesmentId = `${inviteId}+${payload.email}`;
+    createInvite(assesmentId,email,expiresAt){
+        const duplicate = this._store.all().find((item)=>{
+            return item.assesmentId === assesmentId && item.email===email;
+        })
+        if(duplicate)
+        return null;
         const newInvite = new Invite(
-            inviteId,
+            randomUUID(),
             assesmentId,
-            payload.email,
-            payload.status,
-            new Date(Date.now()+ (6*60*60*1000)),
-            new Date()
+            email,
+            INVITE_STATUS.PENDING,
+            expiresAt,
+            null
         )
-        this.store.save(newInvite);
-        return {ok:true,message:INVITE_MESSAGES.CREATED,invite : newInvite}
+        this._store.save(newInvite);
+        return newInvite;
     }
 
-    sendInvite(inviteId){
-        const invite = this.store.get(inviteId)
+    sendInvite(inviteId,now){
+        const invite = this._store.get(inviteId)
         if(!invite){
-           return {ok:false,message: INVITE_MESSAGES.NOT_FOUND,invite:null } 
+           return INVITE_MESSAGES.NOT_FOUND;
         }
 
         if(invite.status === INVITE_STATUS.SENT)
-        return {ok : false,message:INVITE_MESSAGES.ALREADY_SENT,invite : invite};
-        
-        if(invite.expiresAt <= new Date()){
+        return INVITE_MESSAGES.ALREADY_SENT;
+
+        if(invite.status===INVITE_STATUS.EXPIRED)
+        return INVITE_MESSAGES.ALREADY_EXPIRED;
+
+        if(invite.expiresAt <= now){
+            const oldStatus = invite.status;
             invite.status = INVITE_STATUS.EXPIRED;
-            this.store.save(invite)
-            this.audit.add({
-                inviteId,
-                newStatus : invite.status,
-                timestamp : new Date()
-            })
-            return {ok : false,message:INVITE_MESSAGES.ALREADY_EXPIRED,invite : invite};
+            this._store.save(invite);
+            this._audit.logChange(inviteId,oldStatus,INVITE_STATUS.EXPIRED,now);
+            return INVITE_STATUS.EXPIRED;
         }
 
-        if(invite.status === INVITE_STATUS.PENDING){
-            invite.status = INVITE_STATUS.SENT;
-            this.store.save(invite)
-            this.audit.add({
-                inviteId,
-                newStatus : invite.status,
-                timestamp:new Date()
-            })
-            return {ok : true,message:INVITE_MESSAGES.ALREADY_SENT,invite : invite};
-        }
-        return {ok : false,message:INVITE_MESSAGES.INVALID,invite : invite};
+        const oldStatus = invite.status;
+        invite.status = INVITE_STATUS.SENT;
+        invite.sentAt=now;
+        this._store.save(invite);
+        this._audit.logChange(inviteId,oldStatus,INVITE_STATUS.SENT,now);
+        return INVITE_STATUS.SENT;
+    }
+
+    resendInvite(inviteId,newExpiresAt,now){
+        const invite = this._store.get(inviteId);
+        if(!invite)
+        return INVITE_MESSAGES.NOT_FOUND;
+
+        if(invite.status !== INVITE_STATUS.EXPIRED)
+        return 'CANNOT_RESEND';
+
+        const oldStatus = invite.status;
+        invite.status=INVITE_STATUS.PENDING;
+        invite.expiresAt = newExpiresAt;
+        invite.sentAt=null;
+        this._store.save(invite);
+        this._audit.logChange(inviteId,oldStatus,INVITE_STATUS.PENDING,now);
+        return 'RESENT'; 
     }
 }
 

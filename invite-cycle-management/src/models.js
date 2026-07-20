@@ -20,6 +20,25 @@ class Invite{
     }
 }
 
+class StatusChange{
+    constructor(inviteId,oldStatus,newStatus,timestamp){
+        this.inviteId=inviteId;
+        this.oldStatus=oldStatus;
+        this.newStatus = newStatus;
+        this.timestamp=timestamp;
+    }
+}
+
+class BulkSendResult{
+    constructor(){
+        this.duplicate=[];
+        this.sent=[];
+        this.expired=[];
+    }
+}
+
 module.exports = {
-    Invite
+    Invite,
+    StatusChange,
+    BulkSendResult
 }
