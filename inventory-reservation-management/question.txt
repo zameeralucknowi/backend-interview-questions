@@ -1,0 +1,134 @@
+Node.js Backend Developer Assessment
+====================================
+
+Challenge: Inventory Reservation Management
+
+Time guide: 60-90 minutes
+Language: JavaScript (Node.js)
+
+Implement the core backend logic for reserving inventory. Customers can reserve
+available units, confirm a reservation before it expires, or cancel it. Inventory
+must remain consistent as reservations move through their lifecycle.
+
+Work in this folder and complete the TODOs in src/. Use CommonJS and only Node.js
+built-in modules. The provided in-memory store is the persistence layer; do not
+add a database, web server, or external dependencies.
+
+Domain model
+------------
+
+Inventory item:
+  sku: unique string
+  onHand: non-negative integer units physically in stock
+  reserved: non-negative integer units currently held by pending reservations
+  available: onHand - reserved
+
+Reservation:
+  reservationId: unique string
+  sku: string
+  quantity: positive integer
+  status: "pending" | "confirmed" | "cancelled" | "expired"
+  createdAt: number (Unix timestamp in milliseconds)
+  expiresAt: number (Unix timestamp in milliseconds)
+
+Use numeric timestamps consistently. A reservation expires when now >= expiresAt.
+Assume SKUs are case-sensitive and inputs are otherwise valid unless a rule below
+specifically requires validation.
+
+Part 1: Complete the reservation service
+----------------------------------------
+
+Complete InventoryService in src/inventoryService.js. Keep these method names and
+arguments:
+
+1. createReservation(sku, quantity, expiresAt, now)
+   - Return { error: "ITEM_NOT_FOUND" } if the SKU does not exist.
+   - Return { error: "INVALID_QUANTITY" } unless quantity is a positive integer.
+   - Return { error: "INVALID_EXPIRY" } unless expiresAt is a finite number
+     greater than now.
+   - Return { error: "INSUFFICIENT_STOCK" } if available stock is less than
+     quantity.
+   - Otherwise create and store a pending reservation and increase the item's
+     reserved quantity. Return the reservation object.
+   - Never allow available stock to become negative.
+
+2. confirmReservation(reservationId, now)
+   - Return "RESERVATION_NOT_FOUND" if the ID does not exist.
+   - Return "ALREADY_CONFIRMED" if it is already confirmed.
+   - Return "CANNOT_CONFIRM" if it is cancelled or expired.
+   - If it is pending and now >= expiresAt, mark it expired, release its reserved
+     quantity, audit the transition, and return "EXPIRED".
+   - Otherwise mark it confirmed, reduce both reserved and onHand by quantity,
+     audit the transition, and return "CONFIRMED".
+
+3. cancelReservation(reservationId, now)
+   - Return "RESERVATION_NOT_FOUND" if the ID does not exist.
+   - Return "CANNOT_CANCEL" if it is confirmed, cancelled, or expired.
+   - If it is pending and now >= expiresAt, mark it expired, release its reserved
+     quantity, audit the transition, and return "EXPIRED".
+   - Otherwise mark it cancelled, release its reserved quantity, audit the
+     transition, and return "CANCELLED".
+
+All status changes must be persisted and audited exactly once. Failed operations
+must not change inventory quantities or add audit entries. Confirmation consumes
+stock; cancellation and expiry release a hold but do not change onHand.
+
+Part 2: Bulk operations
+-----------------------
+
+Complete BulkProcessor in src/bulkProcessor.js:
+
+- bulkReserve(requests, now) processes each { sku, quantity, expiresAt } request
+  in order by calling the service. Return one entry per request in the same order:
+    [{ sku, result }]
+  result is the reservation object on success or the service error object.
+- bulkConfirm(reservationIds, now) attempts each confirmation in order and returns:
+    [{ reservationId, result }]
+  Include the service result for failures as well as successes.
+- A failure for one entry must not prevent processing later entries.
+
+Part 3: Audit and inventory statistics
+--------------------------------------
+
+Complete AuditLog.getStats(sku, store) in src/auditLog.js. Return counts for
+reservations belonging to the SKU, grouped by current status. Always include all
+four keys and use 0 for statuses with no matching reservations:
+
+  { pending: 0, confirmed: 0, cancelled: 0, expired: 0 }
+
+Audit entries must contain reservationId, oldStatus, newStatus, and timestamp.
+getAll() must return entries in insertion order without exposing the internal
+array to mutation by the caller.
+
+Part 4: Demonstrate and test
+----------------------------
+
+Add a short runnable demonstration or tests using Node.js built-in assert. Cover:
+
+1. Reserving part of the stock and verifying available quantity.
+2. Rejecting a reservation when stock is insufficient without changing inventory.
+3. Confirming a pending reservation and verifying onHand and reserved quantities.
+4. Cancelling a pending reservation and verifying its hold is released.
+5. Confirming and cancelling exactly at the expiry timestamp.
+6. Preventing a reservation from being confirmed or cancelled twice.
+7. Bulk processing where one request fails but later requests still run.
+8. Stats for a SKU with several statuses and a SKU with no reservations.
+9. Audit entries for every successful status transition and none for failed actions.
+
+Part 5: Reasoning questions
+---------------------------
+
+Answer briefly in comments or in a notes.txt file:
+
+1. Why should confirming a reservation decrement both onHand and reserved, while
+   cancelling it only decrements reserved?
+2. What inconsistency could occur if the reservation status is saved but the
+   inventory item update fails? How might a database transaction help?
+3. How would you prevent two concurrent requests from reserving the same final
+   units when this in-memory store is replaced with a database?
+4. If expiry processing must happen even when no customer calls confirm or cancel,
+   how would you design a background worker and make it safe to retry?
+5. What tests would you add for boundary values and repeated requests?
+
+Evaluation focuses on lifecycle correctness, stock consistency, failure handling,
+clear separation of responsibilities, and readable JavaScript.

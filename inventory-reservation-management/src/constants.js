@@ -1,0 +1,21 @@
+const RESERVATION_STATUS = Object.freeze({
+    PENDING: 'pending',
+    CONFIRMED: 'confirmed',
+    CANCELLED: 'cancelled',
+    EXPIRED: 'expired'
+});
+
+const RESERVATION_RESULT = Object.freeze({
+    CONFIRMED: 'CONFIRMED',
+    CANCELLED: 'CANCELLED',
+    EXPIRED: 'EXPIRED',
+    ALREADY_CONFIRMED: 'ALREADY_CONFIRMED',
+    CANNOT_CONFIRM: 'CANNOT_CONFIRM',
+    CANNOT_CANCEL: 'CANNOT_CANCEL',
+    NOT_FOUND: 'RESERVATION_NOT_FOUND'
+});
+
+module.exports = {
+    RESERVATION_STATUS,
+    RESERVATION_RESULT
+};
