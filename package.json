@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "dev": "nodemon cron-jobs/server.js"
+    "dev": "nodemon rate-limiter-class-based/server.js"
   },
   "author": "",
   "license": "ISC",
